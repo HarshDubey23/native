@@ -1,0 +1,32 @@
+# Fork-only helper: regenerate swift2objc integration outputs on macOS. Not part of any PR.
+name: swift2objc regen
+on:
+  push:
+    branches: ['regen/**']
+jobs:
+  regen:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub get
+      - name: Regenerate the named outputs
+        working-directory: pkgs/swift2objc
+        run: |
+          swiftc --version
+          dart test/integration/integration_test.dart --regen $(cat ../../.regen-names) 2>&1 | tee regen.log
+      - name: Run the full integration and unit suites
+        working-directory: pkgs/swift2objc
+        continue-on-error: true
+        run: |
+          dart test test/integration/integration_test.dart 2>&1 | tail -60 | tee integration.log
+          dart test test/unit 2>&1 | tail -5 | tee unit.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regen
+          path: |
+            pkgs/swift2objc/test/integration/*_output.swift
+            pkgs/swift2objc/test/integration/temp/**
+            pkgs/swift2objc/*.log
